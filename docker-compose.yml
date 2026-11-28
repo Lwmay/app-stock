@@ -1,9 +1,26 @@
 services:
-  app-stock:
-    build: .
-    ports:
-      - "8501:8501"
+  backend:
+    build: ./backend
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-app-stock-change-in-prod}
+      SMTP_EMAIL: ${SMTP_EMAIL:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_SERVER: ${SMTP_SERVER:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
     volumes:
-      - ./inventory.db:/app/inventory.db
-      - ./.streamlit/secrets.toml:/app/.streamlit/secrets.toml:ro
+      - ./inventory.db:/inventory.db
+    restart: always
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/stock')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
     restart: always
