@@ -1,9 +1,8 @@
+import { useQuery } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
-import { getItems, updateItem } from '../lib/api'
+import { getCategories, getItems, updateItem } from '../lib/api'
 import type { Item } from '../types'
-
-const CATEGORIES = ['Boisson', 'Pâtisserie', 'Entretien', 'Hygiène', 'Autre']
 
 interface Props {
   itemName: string
@@ -26,7 +25,12 @@ const inputCls =
   'w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-[#2D2A32] placeholder-gray-400 focus:outline-none focus:bg-white focus:border-[#FF8C42] focus:ring-2 focus:ring-[#FF8C42]/20 transition-all duration-200 text-[14px]'
 
 export default function EditDialog({ itemName, onClose, onSuccess }: Props) {
-  const [category, setCategory] = useState('Autre')
+  const { data: categories = [] } = useQuery({
+    queryKey: ['categories'],
+    queryFn: () => getCategories().then((r) => r.data as string[]),
+  })
+
+  const [category, setCategory] = useState('')
   const [reorder, setReorder] = useState(2)
   const [warning, setWarning] = useState(5)
   const [loading, setLoading] = useState(false)
@@ -103,7 +107,7 @@ export default function EditDialog({ itemName, onClose, onSuccess }: Props) {
                 onChange={(e) => setCategory(e.target.value)}
                 className={`${inputCls} appearance-none`}
               >
-                {CATEGORIES.map((c) => (
+                {categories.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
