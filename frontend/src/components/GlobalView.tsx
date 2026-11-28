@@ -1,33 +1,39 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Trash2 } from 'lucide-react'
-import { deleteItem, getStock } from '../lib/api'
+import { useQuery } from '@tanstack/react-query'
+import { useRef, useState } from 'react'
+import { getCategories, getStock } from '../lib/api'
 import type { StockItem } from '../types'
 
 interface Props {
   isAdmin: boolean
   onEdit: (name: string) => void
+  searchQuery: string
 }
 
-const CATEGORY_PILL: Record<string, string> = {
-  Boisson: 'bg-blue-50 text-blue-600',
-  Pâtisserie: 'bg-pink-50 text-pink-600',
-  Entretien: 'bg-emerald-50 text-emerald-600',
-  Hygiène: 'bg-purple-50 text-purple-600',
-  Autre: 'bg-gray-100 text-gray-500',
-}
+export default function GlobalView({ isAdmin, onEdit, searchQuery }: Props) {
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-export default function GlobalView({ isAdmin, onEdit }: Props) {
-  const queryClient = useQueryClient()
+  const { data: categories = [] } = useQuery({
+    queryKey: ['categories'],
+    queryFn: () => getCategories().then((r) => r.data as string[]),
+  })
 
   const { data, isLoading } = useQuery({
     queryKey: ['stock', 'all'],
     queryFn: () => getStock().then((r) => r.data as StockItem[]),
   })
 
-  const handleDelete = async (name: string) => {
-    if (!confirm(`Supprimer "${name}" définitivement ?`)) return
-    await deleteItem(name)
-    void queryClient.invalidateQueries({ queryKey: ['stock'] })
+  const filtered = data?.filter((it) => {
+    const matchSearch = !searchQuery || it.name.toLowerCase().includes(searchQuery.toLowerCase())
+    const matchCategory = !categoryFilter || it.category === categoryFilter
+    return matchSearch && matchCategory
+  })
+
+  const startPress = (name: string) => {
+    timerRef.current = setTimeout(() => { if (isAdmin) onEdit(name) }, 500)
+  }
+  const cancelPress = () => {
+    if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null }
   }
 
   if (isLoading) {
@@ -39,76 +45,60 @@ export default function GlobalView({ isAdmin, onEdit }: Props) {
   }
 
   return (
-    <div className="px-4 py-4 max-w-4xl mx-auto">
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-        {/* Header row */}
-        <div className="grid grid-cols-[1fr_auto_auto_auto] sm:grid-cols-[1fr_140px_auto_auto_auto] bg-gradient-to-r from-[#FFF1E6] to-[#FFFDF9] border-b border-orange-100 px-4 py-3 gap-2">
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Article</span>
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider hidden sm:block">Catégorie</span>
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider text-center w-12">Cave</span>
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider text-center w-16">Cuisine</span>
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider text-center w-12">Total</span>
-        </div>
-
-        {/* Rows */}
-        <div className="divide-y divide-gray-50">
-          {data?.map((item) => (
-            <div
-              key={item.name}
-              className="grid grid-cols-[1fr_auto_auto_auto] sm:grid-cols-[1fr_140px_auto_auto_auto] items-center px-4 py-3 gap-2 hover:bg-[#FFFDF9] transition-colors duration-100"
-            >
-              <div className="flex flex-col min-w-0">
-                <span className="font-medium text-[14px] text-[#2D2A32] truncate">{item.name}</span>
-                <span
-                  className={`mt-0.5 text-[11px] px-2 py-0.5 rounded-full font-medium w-fit sm:hidden ${
-                    CATEGORY_PILL[item.category] ?? CATEGORY_PILL['Autre']
-                  }`}
-                >
-                  {item.category}
-                </span>
-              </div>
-
-              <div className="hidden sm:block">
-                <span
-                  className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
-                    CATEGORY_PILL[item.category] ?? CATEGORY_PILL['Autre']
-                  }`}
-                >
-                  {item.category}
-                </span>
-              </div>
-
-              <span className="w-12 text-center text-[14px] font-medium text-gray-600">{item.cave}</span>
-              <span className="w-16 text-center text-[14px] font-medium text-gray-600">{item.cuisine}</span>
-              <div className="flex items-center justify-end gap-1 w-20">
-                <span className="text-[14px] font-bold text-[#2D2A32] mr-1">{item.total}</span>
-                {isAdmin && (
-                  <>
-                    <button
-                      onClick={() => onEdit(item.name)}
-                      className="w-7 h-7 flex items-center justify-center rounded-lg text-gray-300 hover:text-[#FF8C42] hover:bg-[#FFF1E6] transition-all duration-150"
-                      aria-label={`Éditer ${item.name}`}
-                    >
-                      <Pencil size={13} />
-                    </button>
-                    <button
-                      onClick={() => void handleDelete(item.name)}
-                      className="w-7 h-7 flex items-center justify-center rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-all duration-150"
-                      aria-label={`Supprimer ${item.name}`}
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
+    <>
+      {/* Category filter */}
+      <div className="px-4 py-3">
+        <select
+          value={categoryFilter ?? ''}
+          onChange={(e) => setCategoryFilter(e.target.value || null)}
+          className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-[14px] text-[#2D2A32] focus:outline-none focus:border-[#FF8C42] focus:ring-2 focus:ring-[#FF8C42]/20 transition-all appearance-none"
+        >
+          <option value="">Toutes les catégories</option>
+          {categories.map((cat) => (
+            <option key={cat} value={cat}>{cat}</option>
           ))}
-        </div>
+        </select>
+      </div>
 
-        {!data?.length && (
-          <div className="text-center py-12 text-gray-400 text-sm">Aucun article</div>
+      <div className="bg-white border-y border-gray-100 shadow-sm">
+        <table className="w-full text-sm border-collapse">
+          <thead>
+            <tr className="bg-gradient-to-r from-[#FFF1E6] to-[#FFFDF9] border-b border-orange-100">
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Article</th>
+              <th className="text-center py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider w-16">Cave</th>
+              <th className="text-center py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider w-16">Cuisine</th>
+              <th className="text-center py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider w-16">Total</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-50">
+            {filtered?.map((item) => (
+              <tr
+                key={item.name}
+                className="hover:bg-[#FFFDF9] transition-colors select-none"
+                onMouseDown={() => startPress(item.name)}
+                onMouseUp={cancelPress}
+                onMouseLeave={cancelPress}
+                onTouchStart={() => startPress(item.name)}
+                onTouchEnd={cancelPress}
+                onTouchMove={cancelPress}
+              >
+                <td className="px-4 py-3">
+                  <span className="font-medium text-[14px] text-[#2D2A32]">{item.name}</span>
+                </td>
+                <td className="py-3 text-center w-16 text-[14px] text-gray-600">{item.cave}</td>
+                <td className="py-3 text-center w-16 text-[14px] text-gray-600">{item.cuisine}</td>
+                <td className="py-3 text-center w-16 text-[15px] font-bold text-[#2D2A32]">{item.total}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {!filtered?.length && (
+          <div className="text-center py-12 text-gray-400 text-sm">
+            {searchQuery ? `Aucun résultat pour « ${searchQuery} »` : 'Aucun article'}
+          </div>
         )}
       </div>
-    </div>
+    </>
   )
 }

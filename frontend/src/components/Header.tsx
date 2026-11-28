@@ -1,4 +1,4 @@
-import { LogOut, Menu, Package2, Plus, ShoppingCart, Users, X } from 'lucide-react'
+import { LogOut, Menu, Package2, Plus, ShoppingCart, Tag, Users, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { View } from '../types'
 
@@ -9,13 +9,14 @@ interface Props {
   onViewChange: (v: View) => void
   onAddClick: () => void
   onReorderClick: () => void
+  onCategoriesClick: () => void
   onLogout: () => void
 }
 
 const TABS: { key: View; label: string }[] = [
+  { key: 'tout', label: 'Tout' },
   { key: 'cave', label: 'Cave' },
   { key: 'cuisine', label: 'Cuisine' },
-  { key: 'tout', label: 'Tout' },
 ]
 
 export default function Header({
@@ -25,6 +26,7 @@ export default function Header({
   onViewChange,
   onAddClick,
   onReorderClick,
+  onCategoriesClick,
   onLogout,
 }: Props) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -84,6 +86,13 @@ export default function Header({
                       label="À racheter"
                       onClick={() => { onReorderClick(); closeMenu() }}
                     />
+                    {isAdmin && (
+                      <MenuButton
+                        icon={<Tag size={16} className="text-[#FF8C42]" />}
+                        label="Catégories"
+                        onClick={() => { onCategoriesClick(); closeMenu() }}
+                      />
+                    )}
                     {isAdmin && (
                       <MenuButton
                         icon={<Users size={16} className="text-[#FF8C42]" />}

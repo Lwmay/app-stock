@@ -1,12 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState } from 'react'
 import AddDialog from './components/AddDialog'
+import BottomBar from './components/BottomBar'
+import CategoriesDialog from './components/CategoriesDialog'
 import EditDialog from './components/EditDialog'
+import TransferDialog from './components/TransferDialog'
 import GlobalView from './components/GlobalView'
 import Header from './components/Header'
 import LocationView from './components/LocationView'
 import LoginPage from './components/LoginPage'
 import ReorderDialog from './components/ReorderDialog'
+import SearchBar from './components/SearchBar'
 import type { View } from './types'
 
 const queryClient = new QueryClient({
@@ -28,10 +32,14 @@ function getStoredAuth(): Auth | null {
 
 function AppInner() {
   const [auth, setAuth] = useState<Auth | null>(getStoredAuth)
-  const [view, setView] = useState<View>('cave')
+  const [view, setView] = useState<View>('tout')
   const [showAdd, setShowAdd] = useState(false)
   const [editItem, setEditItem] = useState<string | null>(null)
   const [showReorder, setShowReorder] = useState(false)
+  const [showTransfer, setShowTransfer] = useState(false)
+  const [showCategories, setShowCategories] = useState(false)
+  const [searchActive, setSearchActive] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
 
   const handleLogin = (token: string, username: string, is_admin: boolean) => {
     localStorage.setItem('token', token)
@@ -54,6 +62,14 @@ function AppInner() {
   const closeEdit = () => setEditItem(null)
   const closeReorder = () => setShowReorder(false)
 
+  const handleSearch = () => {
+    setSearchActive(true)
+  }
+  const closeSearch = () => {
+    setSearchActive(false)
+    setSearchQuery('')
+  }
+
   const onAddSuccess = () => {
     void queryClient.invalidateQueries()
     setShowAdd(false)
@@ -70,29 +86,48 @@ function AppInner() {
         username={auth.username}
         isAdmin={auth.is_admin}
         view={view}
-        onViewChange={setView}
+        onViewChange={(v) => { setView(v); closeSearch() }}
         onAddClick={() => setShowAdd(true)}
         onReorderClick={() => setShowReorder(true)}
+        onCategoriesClick={() => setShowCategories(true)}
         onLogout={handleLogout}
       />
 
-      <main className="pb-safe">
+      {searchActive && (
+        <SearchBar value={searchQuery} onChange={setSearchQuery} onClose={closeSearch} />
+      )}
+
+      <main className="pb-24">
         {view === 'cave' && (
-          <LocationView location="Cave" isAdmin={auth.is_admin} onEdit={setEditItem} />
+          <LocationView location="Cave" isAdmin={auth.is_admin} onEdit={setEditItem} searchQuery={searchQuery} />
         )}
         {view === 'cuisine' && (
-          <LocationView location="Cuisine" isAdmin={auth.is_admin} onEdit={setEditItem} />
+          <LocationView location="Cuisine" isAdmin={auth.is_admin} onEdit={setEditItem} searchQuery={searchQuery} />
         )}
         {view === 'tout' && (
-          <GlobalView isAdmin={auth.is_admin} onEdit={setEditItem} />
+          <GlobalView isAdmin={auth.is_admin} onEdit={setEditItem} searchQuery={searchQuery} />
         )}
       </main>
+
+      <BottomBar
+        onAdd={() => setShowAdd(true)}
+        onSearch={handleSearch}
+        onTransfer={() => setShowTransfer(true)}
+        searchActive={searchActive}
+      />
 
       {showAdd && <AddDialog onClose={closeAdd} onSuccess={onAddSuccess} />}
       {editItem && (
         <EditDialog itemName={editItem} onClose={closeEdit} onSuccess={onEditSuccess} />
       )}
       {showReorder && <ReorderDialog onClose={closeReorder} />}
+      {showCategories && <CategoriesDialog onClose={() => setShowCategories(false)} />}
+      {showTransfer && (
+        <TransferDialog
+          onClose={() => setShowTransfer(false)}
+          onSuccess={() => { void queryClient.invalidateQueries(); setShowTransfer(false) }}
+        />
+      )}
     </div>
   )
 }

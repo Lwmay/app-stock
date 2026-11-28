@@ -1,22 +1,16 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Minus, Package, Plus } from 'lucide-react'
-import { useCallback } from 'react'
-import { getLocationStock, updateStockDelta } from '../lib/api'
+import { useCallback, useState } from 'react'
+import { getCategories, getLocationStock, updateStockDelta } from '../lib/api'
 import type { Location, LocationStockItem } from '../types'
 
 interface Props {
   location: Location
   isAdmin: boolean
   onEdit: (name: string) => void
+  searchQuery: string
 }
 
-const CATEGORY_PILL: Record<string, string> = {
-  Boisson: 'bg-blue-50 text-blue-600 ring-1 ring-blue-100',
-  Pâtisserie: 'bg-pink-50 text-pink-600 ring-1 ring-pink-100',
-  Entretien: 'bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100',
-  Hygiène: 'bg-purple-50 text-purple-600 ring-1 ring-purple-100',
-  Autre: 'bg-gray-100 text-gray-500 ring-1 ring-gray-200',
-}
 
 function StockNumber({ qty, reorder, warning }: { qty: number; reorder: number; warning: number }) {
   if (qty <= reorder)
@@ -32,8 +26,14 @@ function StatusDot({ qty, reorder, warning }: { qty: number; reorder: number; wa
   return null
 }
 
-export default function LocationView({ location, isAdmin, onEdit }: Props) {
+export default function LocationView({ location, isAdmin, onEdit, searchQuery }: Props) {
   const queryClient = useQueryClient()
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null)
+
+  const { data: categories = [] } = useQuery({
+    queryKey: ['categories'],
+    queryFn: () => getCategories().then((r) => r.data as string[]),
+  })
 
   const { data, isLoading } = useQuery({
     queryKey: ['stock', location],
@@ -67,6 +67,12 @@ export default function LocationView({ location, isAdmin, onEdit }: Props) {
     )
   }
 
+  const filtered = data?.filter((it) => {
+    const matchSearch = !searchQuery || it.name.toLowerCase().includes(searchQuery.toLowerCase())
+    const matchCategory = !categoryFilter || it.category === categoryFilter
+    return matchSearch && matchCategory
+  })
+
   if (!data?.length) {
     return (
       <div className="flex flex-col items-center justify-center h-64 text-gray-300 gap-3">
@@ -77,8 +83,26 @@ export default function LocationView({ location, isAdmin, onEdit }: Props) {
   }
 
   return (
-    <div className="px-4 py-4 space-y-2.5 max-w-2xl mx-auto">
-      {data.map((item) => (
+    <div className="max-w-2xl mx-auto">
+      <div className="px-4 pt-3 pb-1">
+        <select
+          value={categoryFilter ?? ''}
+          onChange={(e) => setCategoryFilter(e.target.value || null)}
+          className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-[14px] text-[#2D2A32] focus:outline-none focus:border-[#FF8C42] focus:ring-2 focus:ring-[#FF8C42]/20 transition-all appearance-none"
+        >
+          <option value="">Toutes les catégories</option>
+          {categories.map((cat) => (
+            <option key={cat} value={cat}>{cat}</option>
+          ))}
+        </select>
+      </div>
+      <div className="px-4 py-4 space-y-2.5">
+      {filtered?.length === 0 && (
+        <p className="text-center text-gray-400 text-sm py-12">
+          {searchQuery ? `Aucun résultat pour « ${searchQuery} »` : 'Aucun article dans cette catégorie'}
+        </p>
+      )}
+      {filtered?.map((item) => (
         <div
           key={item.name}
           className="group bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md hover:border-[#FFE4CC] transition-all duration-200 px-4 py-3.5 flex items-center gap-3"
@@ -100,13 +124,6 @@ export default function LocationView({ location, isAdmin, onEdit }: Props) {
                 onClick={() => isAdmin && onEdit(item.name)}
               >
                 {item.name}
-              </span>
-              <span
-                className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
-                  CATEGORY_PILL[item.category] ?? CATEGORY_PILL['Autre']
-                }`}
-              >
-                {item.category}
               </span>
             </div>
             {item.quantity <= item.reorder_threshold && (
@@ -142,6 +159,7 @@ export default function LocationView({ location, isAdmin, onEdit }: Props) {
           </div>
         </div>
       ))}
+      </div>
     </div>
   )
 }

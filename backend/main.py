@@ -69,6 +69,10 @@ def init_db():
         quantity INTEGER DEFAULT 0,
         FOREIGN KEY(item_id) REFERENCES items(id),
         PRIMARY KEY (item_id, location))""")
+    c.execute("""CREATE TABLE IF NOT EXISTS categories (
+        name TEXT PRIMARY KEY NOT NULL)""")
+    for cat in CATEGORIES:
+        c.execute("INSERT OR IGNORE INTO categories (name) VALUES (?)", (cat,))
     c.execute("""CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         username TEXT NOT NULL UNIQUE,
@@ -198,6 +202,9 @@ class StockSetRequest(BaseModel):
 
 class CreateUserRequest(BaseModel):
     email: str
+
+class AddCategoryRequest(BaseModel):
+    name: str
 
 
 # ── Auth endpoints ─────────────────────────────────────────────────────────────
@@ -431,6 +438,45 @@ def delete_item(item_name: str, user=Depends(current_user)):
     conn.commit()
     conn.close()
     return {"message": "Article supprimé"}
+
+
+# ── Category endpoints ────────────────────────────────────────────────────────
+
+@app.get("/api/categories")
+def get_categories(user=Depends(current_user)):
+    conn = db()
+    rows = conn.execute("SELECT name FROM categories ORDER BY name").fetchall()
+    conn.close()
+    return [r[0] for r in rows]
+
+
+@app.post("/api/categories")
+def add_category(req: AddCategoryRequest, user=Depends(require_admin)):
+    name = req.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Nom invalide")
+    conn = db()
+    try:
+        conn.execute("INSERT INTO categories (name) VALUES (?)", (name,))
+        conn.commit()
+    except sqlite3.IntegrityError:
+        conn.close()
+        raise HTTPException(status_code=409, detail="Cette catégorie existe déjà")
+    conn.close()
+    return {"message": "Catégorie créée"}
+
+
+@app.delete("/api/categories/{name}")
+def delete_category(name: str, user=Depends(require_admin)):
+    conn = db()
+    row = conn.execute("SELECT 1 FROM categories WHERE name=?", (name,)).fetchone()
+    if not row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Catégorie introuvable")
+    conn.execute("DELETE FROM categories WHERE name=?", (name,))
+    conn.commit()
+    conn.close()
+    return {"message": "Catégorie supprimée"}
 
 
 # ── Admin endpoints ────────────────────────────────────────────────────────────
