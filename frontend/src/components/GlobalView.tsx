@@ -1,7 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import { getCategories, getStock } from '../lib/api'
+import { getCategories } from '../lib/api'
+import { getStock } from '../lib/offlineApi'
 import type { StockItem } from '../types'
+import QuantityDialog from './QuantityDialog'
 
 interface Props {
   isAdmin: boolean
@@ -10,8 +12,11 @@ interface Props {
 }
 
 export default function GlobalView({ isAdmin, onEdit, searchQuery }: Props) {
+  const queryClient = useQueryClient()
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null)
+  const [quantityItem, setQuantityItem] = useState<StockItem | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const longPressTriggered = useRef(false)
 
   const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
@@ -30,7 +35,12 @@ export default function GlobalView({ isAdmin, onEdit, searchQuery }: Props) {
   })
 
   const startPress = (name: string) => {
-    timerRef.current = setTimeout(() => { if (isAdmin) onEdit(name) }, 500)
+    longPressTriggered.current = false
+    timerRef.current = setTimeout(() => {
+      longPressTriggered.current = true
+      timerRef.current = null
+      if (isAdmin) onEdit(name)
+    }, 500)
   }
   const cancelPress = () => {
     if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null }
@@ -74,13 +84,17 @@ export default function GlobalView({ isAdmin, onEdit, searchQuery }: Props) {
             {filtered?.map((item) => (
               <tr
                 key={item.name}
-                className="hover:bg-[#FFFDF9] transition-colors select-none"
+                className="hover:bg-[#FFFDF9] transition-colors select-none cursor-pointer"
                 onMouseDown={() => startPress(item.name)}
                 onMouseUp={cancelPress}
                 onMouseLeave={cancelPress}
                 onTouchStart={() => startPress(item.name)}
                 onTouchEnd={cancelPress}
                 onTouchMove={cancelPress}
+                onClick={() => {
+                  if (!longPressTriggered.current) setQuantityItem(item)
+                  longPressTriggered.current = false
+                }}
               >
                 <td className="px-4 py-3">
                   <span className="font-medium text-[14px] text-[#2D2A32]">{item.name}</span>
@@ -99,6 +113,17 @@ export default function GlobalView({ isAdmin, onEdit, searchQuery }: Props) {
           </div>
         )}
       </div>
+
+      {quantityItem && (
+        <QuantityDialog
+          item={quantityItem}
+          onClose={() => setQuantityItem(null)}
+          onSuccess={() => {
+            setQuantityItem(null)
+            void queryClient.invalidateQueries({ queryKey: ['stock'] })
+          }}
+        />
+      )}
     </>
   )
 }

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import AddDialog from './components/AddDialog'
 import BottomBar from './components/BottomBar'
 import CategoriesDialog from './components/CategoriesDialog'
@@ -9,12 +9,20 @@ import GlobalView from './components/GlobalView'
 import Header from './components/Header'
 import LocationView from './components/LocationView'
 import LoginPage from './components/LoginPage'
+import OfflineBanner from './components/OfflineBanner'
 import ReorderDialog from './components/ReorderDialog'
 import SearchBar from './components/SearchBar'
+import { useOfflineSync } from './hooks/useOfflineSync'
 import type { View } from './types'
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      retry: 1,
+      networkMode: 'offlineFirst',
+    },
+  },
 })
 
 interface Auth {
@@ -40,6 +48,12 @@ function AppInner() {
   const [showCategories, setShowCategories] = useState(false)
   const [searchActive, setSearchActive] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+
+  const handleSynced = useCallback(() => {
+    void queryClient.invalidateQueries()
+  }, [])
+
+  const { isOnline, pendingCount, syncing } = useOfflineSync(handleSynced)
 
   const handleLogin = (token: string, username: string, is_admin: boolean) => {
     localStorage.setItem('token', token)
@@ -82,6 +96,7 @@ function AppInner() {
 
   return (
     <div className="min-h-screen bg-[#FFFDF9]">
+      <OfflineBanner isOnline={isOnline} pendingCount={pendingCount} syncing={syncing} />
       <Header
         username={auth.username}
         isAdmin={auth.is_admin}

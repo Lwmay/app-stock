@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Minus, Package, Plus } from 'lucide-react'
 import { useCallback, useState } from 'react'
-import { getCategories, getLocationStock, updateStockDelta } from '../lib/api'
+import { getCategories } from '../lib/api'
+import { getLocationStock, updateStockDelta } from '../lib/offlineApi'
 import type { Location, LocationStockItem } from '../types'
 
 interface Props {
